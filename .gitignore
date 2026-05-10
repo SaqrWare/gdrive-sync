@@ -1,0 +1,22 @@
+# Binary
+gdrive-sync
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Credentials (never commit)
+token.json
+credentials.json
+
+# State database
+state.db
+
+# Test
+coverage.out
