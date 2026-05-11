@@ -209,7 +209,9 @@ func (e *Engine) scanLocal() (map[string]*LocalFile, error) {
 }
 
 func (e *Engine) scanRemote() (map[string]*RemoteFile, error) {
-	records, err := e.client.ListFolder(e.cfg.RemoteFolderID)
+	records, err := e.client.ListFolderFiltered(e.cfg.RemoteFolderID, func(relPath string) bool {
+		return e.isExcluded(strings.TrimSuffix(relPath, "/"))
+	})
 	if err != nil {
 		return nil, err
 	}

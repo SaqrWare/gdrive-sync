@@ -30,12 +30,21 @@ const listFields = "nextPageToken, files(" + fileFields + ")"
 
 // ListFolder recursively lists all files in a Drive folder.
 func (c *Client) ListFolder(folderID string) ([]FileRecord, error) {
+	return c.ListFolderFiltered(folderID, nil)
+}
+
+// ListFolderFiltered recursively lists files, but skips folders (and their
+// entire subtree) for which skipDir returns true. The path passed to skipDir
+// is the folder's relative path with trailing slash, matching the convention
+// used elsewhere (e.g. "node_modules/", "build/"). A nil skipDir is equivalent
+// to ListFolder.
+func (c *Client) ListFolderFiltered(folderID string, skipDir func(relPath string) bool) ([]FileRecord, error) {
 	var records []FileRecord
-	err := c.listRecursive(folderID, "", &records)
+	err := c.listRecursive(folderID, "", &records, skipDir)
 	return records, err
 }
 
-func (c *Client) listRecursive(folderID, prefix string, records *[]FileRecord) error {
+func (c *Client) listRecursive(folderID, prefix string, records *[]FileRecord, skipDir func(string) bool) error {
 	pageToken := ""
 	for {
 		query := fmt.Sprintf("'%s' in parents and trashed = false", folderID)
@@ -66,6 +75,11 @@ func (c *Client) listRecursive(folderID, prefix string, records *[]FileRecord) e
 				relPath += "/"
 			}
 
+			if isFolder && skipDir != nil && skipDir(relPath) {
+				slog.Debug("skipping excluded remote folder", "path", relPath)
+				continue
+			}
+
 			rec := FileRecord{
 				ID:             f.Id,
 				Name:           f.Name,
@@ -81,7 +95,7 @@ func (c *Client) listRecursive(folderID, prefix string, records *[]FileRecord) e
 			*records = append(*records, rec)
 
 			if isFolder {
-				if err := c.listRecursive(f.Id, relPath, records); err != nil {
+				if err := c.listRecursive(f.Id, relPath, records, skipDir); err != nil {
 					return err
 				}
 			}
